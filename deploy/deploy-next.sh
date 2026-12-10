@@ -929,7 +929,7 @@ except Exception as exc:
     sys.exit(1)
 
 last_result = {"advanced": 0, "missing_maint": 0, "nonlocal": 0, "rows": 0}
-for _ in range(36):
+for _ in range(120):
     try:
         conn.ping(reconnect=True)
         with conn.cursor() as cursor:
@@ -982,7 +982,7 @@ print(
 )
 sys.exit(1)
 PY
-) || die "其他 Node last_seen 未在 180s 内推进，或 MAINTENANCE 状态未保留"
+) || die "其他 Node last_seen 未在 600s 内推进，或 MAINTENANCE 状态未保留"
 printf '%s\n' "$last_seen_result"
 advanced_count=$(printf '%s\n' "$last_seen_result" | sed -n 's/.*advanced=\([0-9][0-9]*\).*/\1/p')
 [ -n "$advanced_count" ] && [ "$advanced_count" -ge 1 ] \
