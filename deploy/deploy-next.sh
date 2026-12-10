@@ -89,6 +89,8 @@ CTRL_NEW_STARTED=0
 WEB_NEW_STARTED=0
 CTRL_UNIT=""
 WEB_PM2_WAS_ONLINE=0
+WEB_PM2_ID=""
+WEB_PM2_SOURCE=""
 CTRL_PREV=""
 WEB_PREV=""
 PM2_BIN=""
@@ -127,8 +129,8 @@ on_exit() {
     elif [ "$WEB_NEW_STARTED" = 0 ] && docker inspect "$FUXI_WEB_CONTAINER" >/dev/null 2>&1; then
         docker start "$FUXI_WEB_CONTAINER" >/dev/null 2>&1 || true
     elif [ "$WEB_PM2_WAS_ONLINE" = 1 ]; then
-        if [ -n "$PM2_BIN" ]; then
-            timeout 30s "$PM2_BIN" start "$FUXI_WEB_PM2_NAME" >/dev/null 2>&1 || true
+        if [ -n "$PM2_BIN" ] && [ -n "$WEB_PM2_ID" ]; then
+            timeout 30s "$PM2_BIN" start "$WEB_PM2_ID" >/dev/null 2>&1 || true
             timeout 30s "$PM2_BIN" save >/dev/null 2>&1 || true
         fi
     fi
@@ -195,6 +197,40 @@ set_env_key() {
     rm -f "$tmp"
 }
 
+# 解析 DATABASE_URL；只输出失败类别，绝不回显含密码的 URL。
+DB_URL_PARSE_PY='import sys
+from urllib.parse import urlsplit
+raw = sys.stdin.read().strip()
+try:
+    parsed = urlsplit(raw)
+except Exception:
+    print("invalid", file=sys.stderr)
+    sys.exit(2)
+scheme = parsed.scheme.lower()
+if not (scheme == "mysql" or scheme.startswith("mysql+")):
+    print("scheme", file=sys.stderr)
+    sys.exit(3)
+if parsed.hostname != "127.0.0.1":
+    print("host", file=sys.stderr)
+    sys.exit(4)
+try:
+    port = parsed.port
+except ValueError:
+    port = None
+if port != 3307:
+    print("port", file=sys.stderr)
+    sys.exit(5)
+if parsed.path.strip("/") != "fuxi_next":
+    print("database", file=sys.stderr)
+    sys.exit(6)
+if not parsed.username:
+    print("user", file=sys.stderr)
+    sys.exit(7)
+if not parsed.password:
+    print("password", file=sys.stderr)
+    sys.exit(8)
+sys.exit(0)'
+
 prepare_ctrl_env() {
     local source="$FUXI_CTRL_HOME/.env" tmp
 
@@ -229,17 +265,20 @@ prepare_ctrl_env() {
     mode=$(stat -c '%a' "$FUXI_CTRL_ENV")
     [ "$mode" = 600 ] || die "Ctrl env 权限必须是 600，实际 $mode"
 
-    local db_url sqlport
+    local db_url db_error sqlurl sqlport sqlname
     if db_url=$(read_env DATABASE_URL "$FUXI_CTRL_ENV") && [ -n "$(unquote "$db_url")" ]; then
         db_url=$(unquote "$db_url")
-        case "$db_url" in
-            mysql*:3307/*) : ;;
-            *) die "DATABASE_URL 不是 MySQL 127.0.0.1:3307（Phase A 未完成或配置错误）" ;;
-        esac
+        if ! db_error=$(printf '%s' "$db_url" | python3 -c "$DB_URL_PARSE_PY" 2>&1); then
+            die "DATABASE_URL 目标校验失败（${db_error:-parse}）；要求 MySQL 127.0.0.1:3307/fuxi_next"
+        fi
     else
-        sqlport=$(read_env SQLPORT "$FUXI_CTRL_ENV" || true)
-        sqlport=$(unquote "$sqlport")
-        [ "$sqlport" = 3307 ] || die "SQLPORT 不是 3307（Phase A 未完成或配置错误）"
+        # 无 DATABASE_URL 时按项目 config 的实际字段校验，不使用默认值掩盖错配。
+        sqlurl=$(unquote "$(read_env SQLURL "$FUXI_CTRL_ENV" || true)")
+        sqlport=$(unquote "$(read_env SQLPORT "$FUXI_CTRL_ENV" || true)")
+        sqlname=$(unquote "$(read_env SQLNAME "$FUXI_CTRL_ENV" || true)")
+        [ "$sqlurl" = "127.0.0.1" ] || die "SQLURL 必须是 127.0.0.1（实际配置不匹配）"
+        [ "$sqlport" = "3307" ] || die "SQLPORT 必须是 3307（实际配置不匹配）"
+        [ "$sqlname" = "fuxi_next" ] || die "SQLNAME 必须是 fuxi_next（实际配置不匹配）"
         [ -n "$(read_env SQLUSER "$FUXI_CTRL_ENV" || true)" ] || die "Ctrl env 缺少 SQLUSER"
         [ -n "$(read_env SQLPASSWORD "$FUXI_CTRL_ENV" || true)" ] || die "Ctrl env 缺少 SQLPASSWORD"
     fi
@@ -505,7 +544,8 @@ load_pm2() {
 }
 
 # 解析 pm2 jlist / ~/.pm2/dump.pm2；按 name + pm_cwd 精确定位 next Web，
-# 不凭进程名误停其他环境。只输出 status，不输出 env（可能含秘密）。
+# 返回 status|pm_id，不输出 env（可能含秘密）。合法 JSON 但未匹配返回 3，
+# 以便调用方区分“PM2 明确没有该应用”与“jlist 不可用，需回退 dump”。
 PM2_PARSE_PY='import json, os, sys
 name = sys.argv[1]
 cwd = os.path.realpath(sys.argv[2])
@@ -522,29 +562,49 @@ for proc in data:
     pm_cwd = env.get("pm_cwd") or proc.get("pm_cwd") or ""
     if not pm_cwd or os.path.realpath(pm_cwd) != cwd:
         continue
-    print(env.get("status") or proc.get("status") or "")
+    status = env.get("status") or proc.get("status") or ""
+    pm_id = proc.get("pm_id")
+    if pm_id is None:
+        pm_id = env.get("pm_id")
+    try:
+        pm_id = int(pm_id)
+    except (TypeError, ValueError):
+        continue
+    if not status:
+        continue
+    print("{0}|{1}".format(status, pm_id))
     sys.exit(0)
-sys.exit(1)'
+sys.exit(3)'
 
 pm2_lookup() {
-    local json status
+    local json result rc
     [ -n "$PM2_BIN" ] || return 1
 
-    # pm2 jlist 曾出现 15s 超时：统一 timeout 10s，超时/坏 JSON 时回退 dump.pm2。
+    # pm2 jlist 曾出现 15s 超时：统一 timeout 10s；合法结果优先，不再读可能过期的 dump。
     json=$(timeout 10s "$PM2_BIN" jlist 2>/dev/null || true)
     if [ -n "$json" ]; then
-        status=$(printf '%s' "$json" | python3 -c "$PM2_PARSE_PY" \
-            "$FUXI_WEB_PM2_NAME" "$FUXI_WEB_PM2_CWD" 2>/dev/null || true)
-        if [ -n "$status" ]; then
-            printf '%s' "$status"
+        set +e
+        result=$(printf '%s' "$json" | python3 -c "$PM2_PARSE_PY" \
+            "$FUXI_WEB_PM2_NAME" "$FUXI_WEB_PM2_CWD" 2>/dev/null)
+        rc=$?
+        set -e
+        if [ "$rc" -eq 0 ] && [ -n "$result" ]; then
+            printf '%s|jlist' "$result"
             return 0
+        fi
+        if [ "$rc" -eq 3 ]; then
+            # jlist 明确无匹配：不回退 dump（避免按过期 id 操作其他环境）。
+            return 1
         fi
     fi
     if [ -s "$HOME/.pm2/dump.pm2" ]; then
-        status=$(python3 -c "$PM2_PARSE_PY" "$FUXI_WEB_PM2_NAME" "$FUXI_WEB_PM2_CWD" \
-            < "$HOME/.pm2/dump.pm2" 2>/dev/null || true)
-        if [ -n "$status" ]; then
-            printf '%s' "$status"
+        set +e
+        result=$(python3 -c "$PM2_PARSE_PY" "$FUXI_WEB_PM2_NAME" "$FUXI_WEB_PM2_CWD" \
+            < "$HOME/.pm2/dump.pm2" 2>/dev/null)
+        rc=$?
+        set -e
+        if [ "$rc" -eq 0 ] && [ -n "$result" ]; then
+            printf '%s|dump' "$result"
             return 0
         fi
     fi
@@ -571,9 +631,13 @@ if [ -n "$CTRL_UNIT" ]; then
 fi
 
 if load_pm2; then
-    pm2_status=$(pm2_lookup || true)
-    if [ -n "$pm2_status" ]; then
-        [ "$pm2_status" = online ] && WEB_PM2_WAS_ONLINE=1
+    pm2_info=$(pm2_lookup || true)
+    if [ -n "$pm2_info" ]; then
+        IFS='|' read -r pm2_state WEB_PM2_ID WEB_PM2_SOURCE <<< "$pm2_info"
+        case "$WEB_PM2_ID" in
+            ''|*[!0-9]*) die "PM2 解析结果缺少有效 pm_id（source=$WEB_PM2_SOURCE）" ;;
+        esac
+        [ "$pm2_state" = online ] && WEB_PM2_WAS_ONLINE=1
     elif ! docker inspect "$FUXI_WEB_CONTAINER" >/dev/null 2>&1; then
         die "pm2 中未找到 name=$FUXI_WEB_PM2_NAME cwd=$FUXI_WEB_PM2_CWD 的 next Web"
     fi
@@ -581,10 +645,11 @@ elif ! docker inspect "$FUXI_WEB_CONTAINER" >/dev/null 2>&1; then
     die "未找到 pm2（含 nvm 路径），且没有既有 Web 容器"
 fi
 
-log "旧 next 服务：Ctrl unit=${CTRL_UNIT:-<none>}（已停用），Web PM2=${FUXI_WEB_PM2_NAME} cwd=$FUXI_WEB_PM2_CWD（was_online=$WEB_PM2_WAS_ONLINE）"
+log "旧 next 服务：Ctrl unit=${CTRL_UNIT:-<none>}（已停用），Web PM2=${FUXI_WEB_PM2_NAME} id=${WEB_PM2_ID:-<none>} source=${WEB_PM2_SOURCE:-<none>} cwd=$FUXI_WEB_PM2_CWD（was_online=$WEB_PM2_WAS_ONLINE）"
 DEPLOY_STARTED=1
 if [ "$WEB_PM2_WAS_ONLINE" = 1 ]; then
-    timeout 30s "$PM2_BIN" stop "$FUXI_WEB_PM2_NAME" >/dev/null
+    timeout 30s "$PM2_BIN" stop "$WEB_PM2_ID" >/dev/null \
+        || die "按 pm_id=$WEB_PM2_ID（source=$WEB_PM2_SOURCE）停止 PM2 失败；不按名称误停其他环境"
     timeout 30s "$PM2_BIN" save >/dev/null 2>&1 || true
 fi
 
@@ -876,8 +941,7 @@ for _ in range(36):
     advanced = [
         row
         for row in nonlocal_rows
-        if not bool(row["is_maintenance"])
-        and row["last_seen_at"] is not None
+        if row["last_seen_at"] is not None
         and row["last_seen_at"] > threshold
     ]
     current_maint = {int(row["id"]) for row in rows if bool(row["is_maintenance"])}
@@ -941,6 +1005,8 @@ record="$FUXI_DEPLOY_ROOT/releases/$FUXI_RELEASE_TAG/deploy-record.txt"
     printf 'baseline_file=%s\n' "$baseline_file"
     printf 'old_ctrl_unit=%s\n' "${CTRL_UNIT:-<none>}"
     printf 'old_web_pm2=%s\n' "$FUXI_WEB_PM2_NAME"
+    printf 'old_web_pm2_id=%s\n' "${WEB_PM2_ID:-<none>}"
+    printf 'old_web_pm2_source=%s\n' "${WEB_PM2_SOURCE:-<none>}"
 } > "$record"
 chmod 644 "$record"
 
