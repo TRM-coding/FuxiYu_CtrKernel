@@ -57,16 +57,23 @@ pipeline {
                 }
 
                 dir('web') {
-                    deleteDir()
                     checkout([
                         $class: 'GitSCM',
                         branches: [[name: "*/${env.BRANCH}"]],
                         doGenerateSubmoduleConfigurations: false,
-                        extensions: [],
+                        extensions: [
+                            [$class: 'CloneOption',
+                             depth: 1,
+                             shallow: true,
+                             noTags: true,
+                             honorRefspec: true],
+                            [$class: 'CleanBeforeCheckout']
+                        ],
                         submoduleCfg: [],
                         userRemoteConfigs: [[
                             url: env.WEB_REPO,
-                            credentialsId: env.WEB_CREDENTIAL_ID
+                            credentialsId: env.WEB_CREDENTIAL_ID,
+                            refspec: "+refs/heads/${env.BRANCH}:refs/remotes/origin/${env.BRANCH}"
                         ]]
                     ])
                 }
@@ -76,6 +83,7 @@ pipeline {
                 }
 
                 sh '''
+                    set +x
                     set -eu
                     test -n "$CTRL_SHA"
                     test -n "$WEB_SHA"
@@ -87,6 +95,7 @@ pipeline {
         stage('Ctrl 安全检查 (Python 3.10)') {
             steps {
                 sh '''
+                    set +x
                     set -eu
                     CACHE="$WORKSPACE/.ci-cache"
                     mkdir -p "$CACHE/uv-venv" "$CACHE/python" "$CACHE/uv-cache" reports
@@ -121,6 +130,7 @@ pipeline {
         stage('Web 检查与多版本测试') {
             steps {
                 sh '''
+                    set +x
                     set -eu
                     CACHE="$WORKSPACE/.ci-cache/node"
                     mkdir -p "$CACHE"
@@ -162,6 +172,7 @@ pipeline {
         stage('打包源码并检查秘密') {
             steps {
                 sh '''
+                    set +x
                     set -eu
                     rm -rf dist-pkgs
                     mkdir -p dist-pkgs
@@ -192,6 +203,7 @@ pipeline {
             steps {
                 sshagent(credentials: ['fuxi-230-deploy-key']) {
                     sh '''
+                        set +x
                         set -eu
                         release="$DEPLOY_ROOT/releases/$RELEASE_TAG"
 
@@ -225,6 +237,7 @@ REMOTE
             steps {
                 sshagent(credentials: ['fuxi-230-deploy-key']) {
                     sh '''
+                        set +x
                         set -eu
 
                         web_code=$(curl --noproxy '*' -sk --max-time 15 -o /dev/null \
