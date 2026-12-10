@@ -206,9 +206,13 @@ def apply_disk_usage_snapshot(data: dict, machine_id: int | None = None) -> dict
     return result
 
 
-def apply_sys_snapshot(data: dict, machine_id: int | None = None) -> dict:
+def apply_sys_snapshot(data: dict, machine_id: int | None = None, *, touch_last_seen: bool = True) -> dict:
     if not isinstance(data, dict) or machine_id is None:
         return {"checked": 0, "drifted": 0}
+    # WSS 直达 sys_snapshot 与 batch 内的 sys_snapshot 都代表对端可达；
+    # batch 已在入口统一 touch，传入 False，避免同一次处理重复调用。
+    if touch_last_seen:
+        _touch_machine_last_seen(machine_id)
     if data:
         _post_runtime_buffer("machines", {"machine_id": machine_id, "snapshot": data})
     machine = _load_snapshot_machine(machine_id)
@@ -234,13 +238,18 @@ def apply_snapshot_batch(batch: dict) -> dict:
     _touch_machine_last_seen(machine_id)
     handlers = {
         "container_status": apply_container_status_snapshot, "last_ssh": apply_last_ssh_snapshot,
-        "disk_usage": apply_disk_usage_snapshot, "sys_snapshot": apply_sys_snapshot,
+        "disk_usage": apply_disk_usage_snapshot,
     }
     for frame in batch.get("payload") or []:
         if not isinstance(frame, dict) or frame.get("type") != "snapshot":
             continue
         topic = frame.get("topic")
-        if isinstance(topic, str) and topic in handlers:
+        if topic == "sys_snapshot":
+            # 批次入口已经 touch；sys handler 只处理快照，不重复写心跳。
+            result[topic] = apply_sys_snapshot(
+                frame.get("payload"), machine_id, touch_last_seen=False
+            )
+        elif isinstance(topic, str) and topic in handlers:
             result[topic] = handlers[topic](frame.get("payload"), machine_id)
         else:
             logger.warning("apply_snapshot_batch: unknown topic %r", topic)

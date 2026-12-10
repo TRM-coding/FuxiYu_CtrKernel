@@ -518,6 +518,47 @@ def test_apply_snapshot_batch_dispatches_with_resolved_uid(db_session):
     assert db_session.get(Container, container.id).container_status == ContainerStatus.OFFLINE
 
 
+def test_apply_sys_snapshot_touches_last_seen_with_throttle(db_session, monkeypatch):
+    from ...services.container_module.node_comms_modules import snapshots as snapshots_module
+
+    machine = create_machine()
+    monkeypatch.setattr(node_comms, "_post_runtime_buffer", lambda *args, **kwargs: None)
+    snapshots_module._last_seen_written.pop(machine.id, None)
+    try:
+        node_comms.apply_sys_snapshot({"cpu": {"cores": 8}}, machine.id)
+        db_session.expire_all()
+        first_seen = db_session.get(Machine, machine.id).last_seen_at
+        assert first_seen is not None
+
+        # 60s 节流：紧接着的 sys_snapshot 不应重复写库。
+        node_comms.apply_sys_snapshot({"cpu": {"cores": 8}}, machine.id)
+        db_session.expire_all()
+        assert db_session.get(Machine, machine.id).last_seen_at == first_seen
+    finally:
+        snapshots_module._last_seen_written.pop(machine.id, None)
+
+
+def test_apply_snapshot_batch_sys_snapshot_touches_once(db_session, monkeypatch):
+    machine = create_machine()
+    with session_scope() as session:
+        machine_repo.update_machine(machine.id, node_uid="uid-sys-heartbeat", session=session)
+    calls = []
+    monkeypatch.setattr(node_comms, "_post_runtime_buffer", lambda *args, **kwargs: None)
+    monkeypatch.setattr(node_comms, "_touch_machine_last_seen", lambda machine_id: calls.append(machine_id))
+
+    node_comms.apply_snapshot_batch({
+        "type": "snapshot_batch",
+        "node_uid": "uid-sys-heartbeat",
+        "payload": [{
+            "type": "snapshot",
+            "topic": "sys_snapshot",
+            "payload": {"cpu": {"cores": 8}},
+        }],
+    })
+
+    assert calls == [machine.id]
+
+
 def test_consume_link_malformed_frames_do_not_raise(monkeypatch, db_session):
     # 契约 C7：坏帧（非 JSON/非 dict/数组）→ 帧级容错丢弃，不杀链路；
     # 只有最后一次 receive 的断开异常才结束消费循环
