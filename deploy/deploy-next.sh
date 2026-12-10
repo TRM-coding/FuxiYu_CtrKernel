@@ -923,6 +923,7 @@ try:
         charset="utf8mb4",
         connect_timeout=5,
         cursorclass=pymysql.cursors.DictCursor,
+        autocommit=True,
     )
 except Exception as exc:
     print(f"db-connect-failed: {type(exc).__name__}", file=sys.stderr)
