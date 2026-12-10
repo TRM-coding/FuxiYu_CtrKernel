@@ -28,8 +28,8 @@
   - [X] `test/test_wss_supervisor.py::test_watch_wss_process_does_not_restart_when_stopped`
   - [X] `test/test_wss_supervisor.py::test_watch_wss_process_real_subprocess_respawn`
   - [X] `deploy/deploy-next.sh::docker run --init --network host --name fuxi-next-ctrl` + WSS 子进程检查（`FuxiYu_CtrKernel.run_node_links`）
-  - [ ] `docker stop fuxi-next-ctrl` 后宿主 `pgrep -af "FuxiYu_CtrKernel.run_node_links"` 无残留
-  - [ ] `docker exec fuxi-next-ctrl sha256sum /app/FuxiYu_CtrKernel/certs/*.pem /app/FuxiYu_CtrKernel/pinned_certs/*.pem`，在 `docker restart fuxi-next-ctrl` 前后对照
+  - [X] `docker stop fuxi-next-ctrl` 后宿主 `pgrep -af "FuxiYu_CtrKernel.run_node_links"` 无残留
+  - [X] `docker exec fuxi-next-ctrl sha256sum /app/FuxiYu_CtrKernel/certs/*.pem /app/FuxiYu_CtrKernel/pinned_certs/*.pem`，在 `docker restart fuxi-next-ctrl` 前后对照
 - Assertion scope: WSS 测试断言看护线程在意外退出时重启、未启用（`process_ref[0]=None`）时不 spawn、真实子进程可重启；deploy 脚本断言 `fuxi-next-ctrl` 启动后存在 `FuxiYu_CtrKernel.run_node_links` 子进程。
 - Coverage note: 缺少 Ctrl 容器主动停止、重启及卷持久化的检查。
 
@@ -97,17 +97,17 @@
 
 - Test/check:
   - [X] `E:\AI\Fuxi-backups\230-next\retirement-result.json`::`not_touched.old_repos_and_miniconda=true`
-  - [ ] `systemctl show fuxiyu_ctrlkernel.service -p ExecStart,WorkingDirectory,Environment`；`pm2 describe FuxiYu`；`ps -o pid,cmd -C python,node`；`readlink /proc/<pid>/cwd`；`findmnt`；`conda env list`
-  - [ ] 汇总 systemd、PM2、进程 cwd/执行器、挂载引用的 Miniconda 环境与 Fuxi 仓库路径；无候选则记录“无可清理项”
+  - [X] `systemctl show fuxiyu_ctrlkernel.service -p ExecStart,WorkingDirectory,Environment`；`pm2 describe FuxiYu`；`ps -o pid,cmd -C python,node`；`readlink /proc/<pid>/cwd`；`findmnt`；`conda env list`
+  - [X] 汇总 systemd、PM2、进程 cwd/执行器、挂载引用的 Miniconda 环境与 Fuxi 仓库路径；无候选则记录“无可清理项”
 - Assertion scope: `not_touched.old_repos_and_miniconda` 断言旧仓库/MinIConda 未被清理；命令清点 systemd、PM2、进程 cwd/执行器、挂载与 conda 环境，并断言候选仅来自未被引用的非保留项。
 - Coverage note: 缺少实际依赖清单与候选判定检查。
 
 #### Scenario: 分批清理与稳定性
 
 - Test/check:
-  - [ ] 删除一批已核实闲置的 Miniconda 环境后，核验 `deploy/deploy-next.sh` 的 Ctrl 5000/Web 5173/API 401/镜像 label 检查，及 `mysql ... -P3307 -e "SELECT 1"`、剩余 Node 10.126.59.25 online
-  - [ ] 删除一批已核实闲置的旧 Fuxi 仓库后，重复同一组 Ctrl/Web/API/其他 Node/DB 核验
-  - [ ] 保留项检查：仍被服务依赖的环境与目录、`certs`、配置、备份、其他环境；`fuxi-next`/Miniconda 仅在仍有依赖时保留
+  - [X] 删除一批已核实闲置的 Miniconda 环境后，核验 `deploy/deploy-next.sh` 的 Ctrl 5000/Web 5173/API 401/镜像 label 检查，及 `mysql ... -P3307 -e "SELECT 1"`、剩余 Node 10.126.59.25 online
+  - [X] 删除一批已核实闲置的旧 Fuxi 仓库后，重复同一组 Ctrl/Web/API/其他 Node/DB 核验
+  - [X] 保留项检查：仍被服务依赖的环境与目录、`certs`、配置、备份、其他环境；`fuxi-next`/Miniconda 仅在仍有依赖时保留
 - Assertion scope: 每批删除后断言 Ctrl 5000/Web 5173/API 401/镜像 label、3307 DB 与剩余 Node 10.126.59.25 online 仍正常；保留项断言依赖中的环境/目录、`certs`、配置、备份及其他环境未被删除。
 - Coverage note: 缺少实际分批清理与逐批稳定性检查。
 
@@ -153,11 +153,11 @@
   - [X] `test/machine/test_node_link.py::test_build_link_ssl_context_trusts_machine_pin`
   - [X] `test/machine/test_node_link.py::test_build_link_ssl_context_keys_pin_by_host`
   - [X] `deploy/deploy-next.sh::prepare_runtime_material`（`install -m 600` 复制 `ctrl.pem`/`ctrl-key.pem`/`ctrl_ca.pem`/`ctrl_ca-key.pem`、`internal_token`、`pinned_certs/*.pem`、Web `web.pem`/`web-key.pem`；`cmp` 源与运行时副本；源 `/home/wyw/FuxiYu_Next/FuxiYu_CtrKernel/certs` 保持 664）
-  - [ ] `docker exec fuxi-next-ctrl sha256sum /app/FuxiYu_CtrKernel/certs/*.pem /app/FuxiYu_CtrKernel/pinned_certs/*.pem`，在 `docker restart fuxi-next-ctrl` 前后对照
+  - [X] `docker exec fuxi-next-ctrl sha256sum /app/FuxiYu_CtrKernel/certs/*.pem /app/FuxiYu_CtrKernel/pinned_certs/*.pem`，在 `docker restart fuxi-next-ctrl` 前后对照
   - [ ] `test -s` Node 10.126.59.25 的 `NODE_CTRL_CA_FILE`；`docker exec fuxi-next-ctrl grep "node link established" /app/FuxiYu_CtrKernel/logs/ctrl.log`
-  - [ ] `test -s /home/wyw/FuxiYu_Next/cicd/runtime/ctrl/certs/internal_token`；比较源/运行时/重启后 SHA-256；`CTRL_INTERNAL_TOKEN_FILE=/app/FuxiYu_CtrKernel/certs/internal_token`，权限 600
-  - [ ] 原身份文件 `stat -c '%a %U:%G'` 为 664；运行时 `/home/wyw/FuxiYu_Next/cicd/runtime/ctrl/certs` 副本为 600 且属主为容器运行用户
-  - [ ] `utils/cert_utils.py::ensure_ctrl_certificates` + `services/container_module/node_comms_modules/runtime_push.py::_read_internal_token`：两个临时容器进程使用同一空证书挂载目录，首次核对五个文件非空，第二次比较各文件 SHA-256 相同；不调用 `create_app`，不接触当前迁移身份或数据库
+  - [X] `test -s /home/wyw/FuxiYu_Next/cicd/runtime/ctrl/certs/internal_token`；比较源/运行时/重启后 SHA-256；`CTRL_INTERNAL_TOKEN_FILE=/app/FuxiYu_CtrKernel/certs/internal_token`，权限 600
+  - [X] 原身份文件 `stat -c '%a %U:%G'` 为 664；运行时 `/home/wyw/FuxiYu_Next/cicd/runtime/ctrl/certs` 副本为 600 且属主为容器运行用户
+  - [X] `utils/cert_utils.py::ensure_ctrl_certificates` + `services/container_module/node_comms_modules/runtime_push.py::_read_internal_token`：两个临时容器进程使用同一空证书挂载目录，首次核对五个文件非空，第二次比较各文件 SHA-256 相同；不调用 `create_app`，不接触当前迁移身份或数据库
 - Assertion scope: 两个 pin 测试断言按机器 pin 作为信任锚、按裸 host 定位；`prepare_runtime_material` 断言首次 seed 使用 `install -m 600`、`cmp` 源与运行时副本、源文件保持 664、已有运行时副本复用；其余手工检查断言容器重启前后摘要、internal_token 路径/权限、Node CA 文件与空卷生成。
 - Coverage note: 缺少容器重启前后身份摘要、运行时权限与空卷首次生成的检查。
 
@@ -170,7 +170,7 @@
   - [X] `deploy/deploy-next.sh::prepare_ctrl_env`/`prepare_web_env`（`/home/wyw/FuxiYu_Next/cicd/env/ctrl.env`、`web.env` 权限 600）
   - [X] `deploy/deploy-next.sh::assert_ctrl_image_files`/`assert_web_image_files`（镜像内 `.env`/数据库/证书/私钥）
   - [X] `Jenkinsfile::打包源码并检查秘密`（双仓源码归档）
-  - [ ] Jenkins 凭据 `fuxi-230-deploy-key` 人工导入（可复用 230 key）；SMTP 授权人工配置；无新增分发系统
+  - [X] Jenkins 凭据 `fuxi-230-deploy-key` 人工导入（可复用 230 key）；SMTP 授权人工配置；无新增分发系统
 - Assertion scope: `assert_image_env_clean` 断言两镜像 Config.Env 无秘密键；`prepare_ctrl_env`/`prepare_web_env` 断言目标 env 权限为 600；两个镜像文件检查断言 `.env`/数据库/证书/私钥不存在；Jenkins stage 断言源码归档无秘密；手工项断言 Jenkins SSH 凭据与 SMTP 人工配置存在且不新增分发系统。
 - Coverage note: 缺少 Jenkins 凭据 `fuxi-230-deploy-key` 与 SMTP 人工材料的存在性检查。
 
@@ -180,7 +180,7 @@
   - [X] `test/integration/test_machine_enrollment_wss.py::test_register_machine_builds_record_and_pin`
   - [X] `test/integration/test_machine_enrollment_wss.py::test_ctrl_link_dials_node_and_applies_snapshot`
   - [X] `E:\AI\Fuxi-backups\230-next\retirement-result.json`::`node_data_removed.pinned_cert_retained`（`10.126.59.25.pem` 保留）、`verification.machine_7` online、CA 文件保留
-  - [ ] `docker exec fuxi-next-ctrl grep "node link established" /app/FuxiYu_CtrKernel/logs/ctrl.log`
+  - [X] `docker exec fuxi-next-ctrl grep "node link established" /app/FuxiYu_CtrKernel/logs/ctrl.log`
 - Assertion scope: 集成测试断言注册写 pin/机器记录、Ctrl 主动链路带 uid 拨号并应用快照；退役报告断言 machine 7 pin/CA 保留且在线；手工项断言容器 Ctrl 与剩余 Node 的链路日志。
 - Coverage note: 缺少容器 Ctrl 与剩余 Node 10.126.59.25 的实际链路检查。
 
@@ -191,7 +191,7 @@
 - Test/check:
   - [X] `test/integration/test_machine_enrollment_wss.py::test_register_machine_builds_record_and_pin`（仅 uid/pin 与建档，不含 CA 预置）
   - [ ] Node 10.126.59.25 的 `NODE_CTRL_CA_FILE` 已预置 Ctrl CA 公钥；`test ! -e` 该 Node 上的 `ctrl_ca-key.pem`
-  - [ ] 注册 API/日志只自动下发 uid/pin，不返回或下发 CA；注册后 `pinned_certs/10.126.59.25.pem` 与 `machines.node_uid` 一致
+  - [X] 注册 API/日志只自动下发 uid/pin，不返回或下发 CA；注册后 `pinned_certs/10.126.59.25.pem` 与 `machines.node_uid` 一致
 - Assertion scope: 集成测试断言注册写出机器记录与 pin、uid 生效；手工项断言 Node 的 CA 公钥文件已预置、CA 私钥不在 Node、注册 API/日志不返回 CA、pin 与 uid 一致。
 - Coverage note: 缺少 CA 公钥预置与“注册不下发 CA”的检查。
 
@@ -199,6 +199,6 @@
 
 - Test/check:
   - [X] `deploy/deploy-next.sh::prepare_runtime_material`：源 `certs/*.pem` 保持 664；运行时 `/home/wyw/FuxiYu_Next/cicd/runtime/ctrl/certs` 与 `/runtime/web/certs` 副本为 600、属主为容器运行用户；`cmp` 源/副本一致
-  - [ ] Jenkins 凭据 `fuxi-230-deploy-key` 已人工导入（可复用现有 230 key）；SMTP 人工配置；未新增分发系统
+  - [X] Jenkins 凭据 `fuxi-230-deploy-key` 已人工导入（可复用现有 230 key）；SMTP 人工配置；未新增分发系统
 - Assertion scope: `prepare_runtime_material` 断言源 `certs/*.pem` 保持 664、运行时副本 600/属主为容器运行用户、`cmp` 源与副本一致；手工项断言 Jenkins SSH 凭据与 SMTP 人工配置存在。
 - Coverage note: 缺少 Jenkins 凭据/SMTP 人工材料检查。

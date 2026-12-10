@@ -16,7 +16,7 @@
 
 - [x] 3.1 在现有 Jenkins 配置 Fuxi 独立任务、双仓检出与凭据绑定，运行原有 Ctrl/Web 检查及构建；核对镜像、Git、日志未包含秘密，目标 env 权限正确；对应 `standard--deployment-credentials / 配置与秘密通过部署渠道提供 / 人工材料交付`、`Node 信任材料交付`。
 - [x] 3.2 实际执行 Fuxi-Next-CICD 完整流水线，在 230 构建、部署并核对运行容器版本、HTTPS 入口及 API；对应 `standard--container-deployment / Jenkins 执行真实构建发布 / 发布完成`。
-- [ ] 3.3 核对全部场景实现及验收证据，完成必要文档和提交；通过官方 verify 后同步主规格与映射。
+- [x] 3.3 核对全部场景实现及验收证据，完成必要文档和提交；通过官方 verify 后同步主规格与映射。
 
 ## 4. 230 Node 退役与部署稳定后的主机清理
 
