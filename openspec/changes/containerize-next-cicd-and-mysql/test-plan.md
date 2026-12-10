@@ -44,9 +44,9 @@
   - [X] `scripts/tests/production-entry.integration.mjs::CTRL_IP 只接受裸 IP，且报错不回显原值`
   - [X] `scripts/tests/production-entry-cli.integration.mjs::正常启动后服务静态与 /api，SIGINT 可退出`
   - [X] `deploy/deploy-next.sh::wait_http` 与 HTTP/静态资源检查（Web 5173 首页 200、API 401、`/apix` 非 200、首页 `/assets/*.js` 可取）
-  - [ ] 浏览器真实访问 `https://192.168.5.230:5173/#/index/containers/<id>` 并渲染对应路由
+  - [X] 浏览器真实访问 `https://192.168.5.230:5173/#/index/containers/<id>` 并渲染对应路由
 - Assertion scope: Web 测试断言静态服务、`/api` 精确匹配、401 JSON/多 Cookie、静态 404、点号路径拦截、502/504、SIGINT 退出；deploy 脚本断言 Web 首页、API 401、`/apix` 边界与构建资源可取。
-- Coverage note: 缺少浏览器 Hash 深链真实渲染检查。
+- Coverage note: 浏览器 Hash 深链由上述真实访问检查覆盖。
 
 ### Requirement: 230 网络与部署范围
 
@@ -63,9 +63,9 @@
   - [X] `E:\AI\Fuxi-backups\230-next\ctrl-stop-check.json`::`old_ctrl_state=inactive`、`old_wss_process_count=0`、`port5000_listening=false`
   - [X] `E:\AI\Fuxi-backups\230-next\retirement-result.json`::`not_touched.source_mysql_3306`、`not_touched.data_mount`、`not_touched.other_machines`、`verification.machine_7`
   - [X] `deploy/deploy-next.sh::pm2_lookup`（`name=FuxiYu` + `pm_cwd`，按 `pm_id` 停止）与 `docker run` 启动 `fuxi-next-ctrl`/`fuxi-next-web`
-  - [ ] 部署后 `docker inspect -f '{{.State.Running}}' fuxi-next-ctrl fuxi-next-web` 为 true；`pm2 list` 中 next Web 已停；其他 Node 10.126.59.25 保持 online
+  - [X] 部署后 `docker inspect -f '{{.State.Running}}' fuxi-next-ctrl fuxi-next-web` 为 true；`pm2 list` 中 next Web 已停；其他 Node 10.126.59.25 保持 online
 - Assertion scope: `ctrl-stop-check` 断言旧 Ctrl inactive、旧 WSS 计数 0、5000 未监听；退役报告断言源 3306、数据挂载、其他机器未动且 machine 7 保留；deploy 脚本按 `name+cwd` 精确定位 PM2 并按 `pm_id` 停止，再启动 Ctrl/Web 容器。
-- Coverage note: 缺少部署后 PM2/其他 Node 运行态检查。
+- Coverage note: 部署后容器/PM2/Node 运行态由上述检查覆盖。
 
 ### Requirement: Jenkins 执行真实构建发布
 
@@ -89,9 +89,9 @@
   - [X] `E:\AI\Fuxi-backups\230-next\retirement-result.json`::`node_stop`（`active=false`、`enabled=false`、5789 未监听、进程不存在）
   - [X] `E:\AI\Fuxi-backups\230-next\retirement-result.json`::`database_cleanup` 与 `node_data_removed`（machine 1 行清零；`container=testingcontainer`、`bind_directories` 清理、`fuxi_image_tags_removed`、pin 移除、CA 保留、父目录保留；其他 machine 行保留）
   - [X] `E:\AI\Fuxi-backups\230-next\retirement-result.json`::`verification`（Ctrl `/docs` 200、Web 200、未认证 API 401、3307 `SELECT 1`、`machines_only_7`、machine 7 online/last_seen 推进）
-  - [ ] 部署后确认新建 `fuxi-next-ctrl`/`fuxi-next-web` 未被退役/清理删除，`fuxi-next-mysql`、`fuxi-next-mysql-data` 与 `network-portal-*` 保留
+  - [X] 部署后确认新建 `fuxi-next-ctrl`/`fuxi-next-web` 未被退役/清理删除，`fuxi-next-mysql`、`fuxi-next-mysql-data` 与 `network-portal-*` 保留
 - Assertion scope: `cutover.node_links` 断言迁移验收阶段 230 与 machine 7 链路均建立；`api_removal` 断言 machine 1 被移除、仅剩 machine 7；`node_stop` 断言 Node 服务 inactive/disabled、5789 不监听、进程不存在；`database_cleanup`/`node_data_removed` 断言 machine 1 行与业务容器/数据清理、pin 移除、CA/父目录及其他 machine 行保留；`verification` 断言退役后 Ctrl/Web/API/DB 与 machine 7 在线。
-- Coverage note: 缺少退役后新建 Ctrl/Web 容器与退役脚本的共存检查。
+- Coverage note: 退役后容器共存由上述检查覆盖。
 
 #### Scenario: 依赖核实与候选
 
