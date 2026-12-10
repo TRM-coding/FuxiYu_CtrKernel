@@ -226,9 +226,7 @@ if parsed.path.strip("/") != "fuxi_next":
 if not parsed.username:
     print("user", file=sys.stderr)
     sys.exit(7)
-if not parsed.password:
-    print("password", file=sys.stderr)
-    sys.exit(8)
+# 既有账号允许空口令；DATABASE_URL 不强制 password 非空。
 sys.exit(0)'
 
 prepare_ctrl_env() {
@@ -280,7 +278,10 @@ prepare_ctrl_env() {
         [ "$sqlport" = "3307" ] || die "SQLPORT 必须是 3307（实际配置不匹配）"
         [ "$sqlname" = "fuxi_next" ] || die "SQLNAME 必须是 fuxi_next（实际配置不匹配）"
         [ -n "$(read_env SQLUSER "$FUXI_CTRL_ENV" || true)" ] || die "Ctrl env 缺少 SQLUSER"
-        [ -n "$(read_env SQLPASSWORD "$FUXI_CTRL_ENV" || true)" ] || die "Ctrl env 缺少 SQLPASSWORD"
+        # SQLPASSWORD 字段必须存在，但既有账号允许空口令；空值不视为缺字段。
+        if ! read_env SQLPASSWORD "$FUXI_CTRL_ENV" >/dev/null; then
+            die "Ctrl env 缺少 SQLPASSWORD 字段（空值合法）"
+        fi
     fi
 }
 

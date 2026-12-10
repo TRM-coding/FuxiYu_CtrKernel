@@ -43,6 +43,17 @@ sudo、不写 sudoers）；脚本只停止 next Web 的 PM2 进程 `FuxiYu`，�
 7. Jenkins 凭据 `fuxi-230-deploy-key`（现有 230 SSH key 由人工导入；可复用，
    不新增分发系统）。Jenkins 不需要 Docker，也不挂 `docker.sock`。
 
+## 凭据与 Node 首次接入
+
+- 已运行的 Ctrl 直接复用 `cicd/runtime/ctrl/certs` 中的 CA、证书、私钥和
+  `internal_token`；容器重建不重新签发。全新部署沿用应用既有的缺失生成机制。
+- 新 Node 首次注册前，将 **CA 公钥**
+  `cicd/runtime/ctrl/certs/ctrl_ca.pem` 放到该 Node 的 `NODE_CTRL_CA_FILE` 路径。
+  CA 私钥留在 Ctrl；注册接口随后按现有流程建立 uid/pin，不另建分发系统。
+- SMTP 授权码从邮件服务商人工取得，写入目标机 `cicd/env/ctrl.env` 对应配置；
+  Jenkins 的 230 SSH 私钥放在凭据 `fuxi-230-deploy-key`，Git 访问使用既有
+  `github-token`。密钥不写入镜像、源码或控制台。
+
 ## 手动执行
 
 ```bash
@@ -64,8 +75,9 @@ bash /home/wyw/FuxiYu_Next/cicd/releases/b1/ctrl/deploy/deploy-next.sh
 1. 预检源码/Dockerfile、四件 Ctrl 身份材料、Web 证书、MySQL 容器与 3307、
    Docker/systemctl/curl/ss。
 2. 生成并校验 600 env；有 `DATABASE_URL` 时解析并确认 scheme 为 MySQL、
-   host **127.0.0.1**、port **3307**、database **fuxi_next**；无 URL 时逐项校验
-   `SQLURL=127.0.0.1`、`SQLPORT=3307`、`SQLNAME=fuxi_next` 及非空账号口令。
+   host **127.0.0.1**、port **3307**、database **fuxi_next**（用户名必须存在；
+   既有账号允许空口令）；无 URL 时逐项校验 `SQLURL=127.0.0.1`、`SQLPORT=3307`、
+   `SQLNAME=fuxi_next`，`SQLUSER` 字段存在且非空，`SQLPASSWORD` 字段存在并允许空值。
    不匹配直接失败，不用默认值掩盖；解析错误不输出含秘密 URL。
 3. 在 230 本机 `docker build` 两个镜像，打 `org.opencontainers.image.revision`
    label 与 `org.opencontainers.image.version`；检查镜像内没有 `.env`、`*.db`、
