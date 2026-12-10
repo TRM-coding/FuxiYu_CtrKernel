@@ -37,6 +37,15 @@ pipeline {
         CTRL_CONTAINER    = 'fuxi-next-ctrl'
         WEB_CONTAINER     = 'fuxi-next-web'
         WEB_PORT          = '5173'
+
+        // CI 专属工具链下载源（不改宿主/其他任务）；已验证可用的快源。
+        PIP_INDEX_URL     = 'https://pypi.tuna.tsinghua.edu.cn/simple'
+        UV_INDEX_URL      = 'https://pypi.tuna.tsinghua.edu.cn/simple'
+        UV_DEFAULT_INDEX  = 'https://pypi.tuna.tsinghua.edu.cn/simple'
+        UV_PYTHON_INSTALL_MIRROR = 'https://mirrors.nju.edu.cn/github-release/astral-sh/python-build-standalone'
+        UV_SYSTEM_CERTS   = '1'
+        NODE_DIST_BASE    = 'https://npmmirror.com/mirrors/node'
+        CI_FAST_NO_PROXY  = 'pypi.tuna.tsinghua.edu.cn,npmmirror.com,cdn.npmmirror.com,mirrors.nju.edu.cn'
     }
 
     options {
@@ -97,19 +106,23 @@ pipeline {
                 sh '''
                     set +x
                     set -eu
+                    export NO_PROXY="${NO_PROXY:+$NO_PROXY,}$CI_FAST_NO_PROXY"
+                    export no_proxy="$NO_PROXY"
                     CACHE="$WORKSPACE/.ci-cache"
                     mkdir -p "$CACHE/uv-venv" "$CACHE/python" "$CACHE/uv-cache" reports
                     if [ ! -x "$CACHE/uv-venv/bin/uv" ]; then
                         timeout 120s python3 -m venv "$CACHE/uv-venv"
-                        timeout 300s "$CACHE/uv-venv/bin/python" -m pip install --upgrade pip
-                        timeout 300s "$CACHE/uv-venv/bin/python" -m pip install uv
+                        timeout 300s "$CACHE/uv-venv/bin/python" -m pip install --upgrade pip --index-url "$PIP_INDEX_URL"
+                        timeout 300s "$CACHE/uv-venv/bin/python" -m pip install uv --index-url "$PIP_INDEX_URL"
                     fi
                     export UV_PYTHON_INSTALL_DIR="$CACHE/python"
                     export UV_CACHE_DIR="$CACHE/uv-cache"
-                    timeout 600s "$CACHE/uv-venv/bin/uv" python install 3.10
+                    timeout 600s "$CACHE/uv-venv/bin/uv" python install 3.10 \
+                        --mirror "$UV_PYTHON_INSTALL_MIRROR"
                     rm -rf .ci-venv
                     timeout 120s "$CACHE/uv-venv/bin/uv" venv --python 3.10 .ci-venv
-                    timeout 900s "$CACHE/uv-venv/bin/uv" pip install --python .ci-venv/bin/python -r requirements.txt
+                    timeout 900s "$CACHE/uv-venv/bin/uv" pip install --python .ci-venv/bin/python \
+                        --index-url "$UV_INDEX_URL" -r requirements.txt
 
                     .ci-venv/bin/python --version
                     .ci-venv/bin/python -c 'import sys; assert sys.version_info[:2] == (3, 10), sys.version'
@@ -132,6 +145,8 @@ pipeline {
                 sh '''
                     set +x
                     set -eu
+                    export NO_PROXY="${NO_PROXY:+$NO_PROXY,}$CI_FAST_NO_PROXY"
+                    export no_proxy="$NO_PROXY"
                     CACHE="$WORKSPACE/.ci-cache/node"
                     mkdir -p "$CACHE"
 
@@ -142,7 +157,7 @@ pipeline {
                             if [ ! -s "$archive" ]; then
                                 tmp="$archive.tmp.$$"
                                 curl -fsSL --retry 3 --connect-timeout 15 --max-time 300 \
-                                    "https://nodejs.org/dist/v$version/node-v$version-linux-x64.tar.gz" \
+                                    "${NODE_DIST_BASE%/}/v$version/node-v$version-linux-x64.tar.gz" \
                                     -o "$tmp"
                                 mv "$tmp" "$archive"
                             fi
