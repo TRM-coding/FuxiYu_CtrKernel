@@ -108,6 +108,7 @@ pipeline {
                     set -eu
                     export NO_PROXY="${NO_PROXY:+$NO_PROXY,}$CI_FAST_NO_PROXY"
                     export no_proxy="$NO_PROXY"
+                    cd "$WORKSPACE"
                     CACHE="$WORKSPACE/.ci-cache"
                     mkdir -p "$CACHE/uv-venv" "$CACHE/python" "$CACHE/uv-cache" reports
                     if [ ! -x "$CACHE/uv-venv/bin/uv" ]; then
@@ -127,14 +128,20 @@ pipeline {
                     .ci-venv/bin/python --version
                     .ci-venv/bin/python -c 'import sys; assert sys.version_info[:2] == (3, 10), sys.version'
 
+                    # Jenkins 工作区名 Fuxi-Next-CICD 不是合法包名；为当前 checkout
+                    # 建立 FuxiYu_CtrKernel 包入口（符号链接，不复制、不改源码），
+                    # 让 test/ 的相对导入按 FuxiYu_CtrKernel.test 解析。
+                    ln -sfn . "$WORKSPACE/FuxiYu_CtrKernel"
                     timeout 1800s env \
+                    PYTHONPATH="$WORKSPACE" \
                     DISABLE_BACKGROUND_TASKS=1 \
                     DATABASE_URL=sqlite:///:memory: \
                     LONG_TERM_CONTAINER_LIMIT=1 \
                     CONTAINER_CLEANUP_AFTER_DAYS=7 \
                     CONTAINER_CLEANUP_REMINDER_HOURS=72,24,12 \
-                    .ci-venv/bin/python -m pytest -m "not integration and not legacy" \
-                        --cov --cov-report=term-missing --cov-report=xml --cov-report=html \
+                    .ci-venv/bin/python -m pytest FuxiYu_CtrKernel/test \
+                        -m "not integration and not legacy" \
+                        --cov --cov-report=term-missing --cov-report=xml:reports/coverage.xml --cov-report=html:reports/htmlcov \
                         --junitxml=reports/pytest.xml
                 '''
             }
