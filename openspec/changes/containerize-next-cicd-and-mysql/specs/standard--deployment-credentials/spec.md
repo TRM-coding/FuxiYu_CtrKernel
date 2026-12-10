@@ -29,7 +29,7 @@
 
 ### Requirement: 首次接入的 CA 公钥与凭据分发
 
-首次 Node 接入前，其 `NODE_CTRL_CA_FILE` SHALL 已由运维预置当前 Ctrl CA 公钥文件；Ctrl 注册 API 只自动下发 uid 与 pin，MUST NOT 被描述为自动下发 CA。Ctrl CA 私钥 SHALL 永远留在 Ctrl。SMTP 授权与 Jenkins SSH 凭据 SHALL 人工提供；Jenkins SSH 可复用现有 230 key；MUST NOT 新增分发系统。复制身份材料后目标副本 SHALL 收紧为 0600；数据库迁移阶段 MUST NOT 改动原身份文件（现为 664）。
+首次 Node 接入前，其 `NODE_CTRL_CA_FILE` SHALL 已由运维预置当前 Ctrl CA 公钥文件；Ctrl 注册 API 只自动下发 uid 与 pin，MUST NOT 被描述为自动下发 CA。Ctrl CA 私钥 SHALL 永远留在 Ctrl。SMTP 授权与 Jenkins SSH 凭据 SHALL 人工提供；Jenkins SSH 可复用现有 230 key；MUST NOT 新增分发系统。复制身份材料后目标副本 SHALL 收紧为 0600；数据库迁移阶段 MUST NOT 改动原身份文件（Ctrl 原件为 664，Web 原件保持现有权限）。
 
 #### Scenario: 首次 Node 接入
 
@@ -39,4 +39,4 @@
 #### Scenario: 凭据与副本权限
 
 - **WHEN** 部署复制证书/私钥到容器卷或目标
-- **THEN** 目标副本为 0600，原身份文件保持 664 且不在数据库迁移阶段改动；SMTP 与 Jenkins SSH 凭据由人工导入，可复用 230 key，不新增分发系统
+- **THEN** 目标副本为 0600，Ctrl 原身份文件保持 664，Web 原身份文件保持现有权限，数据库迁移阶段不改动原身份文件；SMTP 与 Jenkins SSH 凭据由人工导入，可复用 230 key，不新增分发系统

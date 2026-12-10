@@ -22,7 +22,7 @@
 | 网络与端口 | Ctrl/Web 使用 230 Linux host network，端口保持 5000/5173；MySQL 保留 bridge 并仅绑定 loopback 3307；不设固定 bridge IP，不封端口。 |
 | 部署停止范围 | 只停止 next systemd Ctrl 与 next Web PM2；Node 与其他环境保持运行。 |
 | Node 退役 | 数据库迁移及真实 Node 链路验收完成后，按用户授权退役 230 Node 及其业务容器/数据，其他机器 Node 保留；不得混淆新建 Ctrl/Web/MySQL 与 230 Node 业务容器。 |
-| 密钥分发 | 首次 Node 的 `NODE_CTRL_CA_FILE` 必须预置 Ctrl CA 公钥；注册 API 只自动下发 uid/pin；CA 私钥永远留 Ctrl；SMTP 人工、Jenkins SSH 人工导入并可复用 230 key；不新增分发系统。复制材料后目标副本 0600；DB 迁移阶段不改原身份文件（现为 664）。 |
+| 密钥分发 | 首次 Node 的 `NODE_CTRL_CA_FILE` 必须预置 Ctrl CA 公钥；注册 API 只自动下发 uid/pin；CA 私钥永远留 Ctrl；SMTP 人工、Jenkins SSH 人工导入并可复用 230 key；不新增分发系统。复制材料后目标副本 0600；DB 迁移阶段不改原身份文件（Ctrl 原件 664，Web 原件 644/600）。 |
 | 保留项 | 全部数据、会话、证书、app 现有权限；沿用现有 `SQLUSER`/`SQLPASSWORD`；复用现有 Node 注册与分发。 |
 | 秘密边界 | 配置秘密不入镜像、Git 或构建日志。 |
 
@@ -111,7 +111,7 @@
 - 230 使用 Linux host network，Ctrl 监听 5000；不设固定 bridge IP，不封端口。MySQL 仍在 bridge 内仅绑定 loopback 3307。部署时只停止 next systemd Ctrl 与 next Web PM2，Node 与其他环境保持运行。
 - 持久化 `certs/`、`pinned_certs/`、`logs/`；`CTRL_INTERNAL_TOKEN_FILE` 用绝对路径，避免 API 与子进程 CWD 不同导致 token 分裂。
 - 镜像排除其内容（`.env`、`*.db`、`certs/*`、`pinned_certs/*`、`logs/*`）；运行期所需空目录可保留。配置由目标机 env 文件注入（`load_dotenv(override=True)` 意味着镜像内不能有 `.env`）。
-- 当前 230 next 迁移：把现有 `certs/`、`pinned_certs/` 原样复制到卷；目标副本收紧 0600 且属主为容器运行用户，原身份文件保持 664 且 DB 迁移阶段不改动；比较主机原件→卷内→重启前后 SHA-256，确认 CA/pin 指纹不变；确认 Node 当前 `NODE_CTRL_CA_FILE` 已有 Ctrl CA 公钥且链路可连；SHA 仅作元数据，不输出私钥。
+- 当前 230 next 迁移：把现有 `certs/`、`pinned_certs/` 原样复制到卷；目标副本收紧 0600 且属主为容器运行用户，Ctrl 原身份文件保持 664，Web 原件保持 644/600，DB 迁移阶段不改动原身份文件；比较主机原件→卷内→重启前后 SHA-256，确认 CA/pin 指纹不变；确认 Node 当前 `NODE_CTRL_CA_FILE` 已有 Ctrl CA 公钥且链路可连；SHA 仅作元数据，不输出私钥。
 - 全新部署：才允许空卷生成 CA/证书/`internal_token`；不用于 230 当前 next 迁移。
 - 健康检查用 TCP 5000（应用在 `create_app` 完成建表/种子后才监听）；日志仍落 `logs/ctrl.log`，挂卷读取。
 
@@ -133,7 +133,7 @@
 - 镜像 secret 检查用明确排除清单（`.env`、`*.db`、`certs/*`、`pinned_certs/*`、`logs/*`）与文件名存在性检查；`Config.Env` 检查 `MAIL_PASSWORD`/`SQLPASSWORD`/`MYSQL_PASSWORD`/`MYSQL_ROOT_PASSWORD`/`DATABASE_URL` 的 presence，不打印值；不建通用扫描器。
 - 构建位置在接线时固定：Jenkins 可用则在 Jenkins 构建，否则在 230 构建或 `docker save | ssh docker load`；CICD 实际使用现有 Jenkins。
 - 凭据通过 Jenkins 凭据或目标机 600 env 文件提供；Jenkins SSH 凭据人工导入，可复用现有 230 key；SMTP 授权人工；不新增分发系统。Jenkinsfile 不写秘密，不在 `set -x` 下执行含秘密命令，不把秘密作为 `--build-arg`。
-- CA 公钥分发：首次 Node 接入前，运维把 Ctrl CA 公钥文件放到 Node 的 `NODE_CTRL_CA_FILE`；注册 API 只自动下发 uid/pin，不下发 CA；CA 私钥永远留 Ctrl。复制身份材料后目标副本收紧 0600，原文件保持 664 且 DB 迁移阶段不改动。
+- CA 公钥分发：首次 Node 接入前，运维把 Ctrl CA 公钥文件放到 Node 的 `NODE_CTRL_CA_FILE`；注册 API 只自动下发 uid/pin，不下发 CA；CA 私钥永远留 Ctrl。复制身份材料后目标副本收紧 0600，Ctrl 原文件保持 664，Web 原件保持 644/600，DB 迁移阶段不改动原身份文件。
 - 数据库迁移不作为 Jenkins 部署阶段执行；它是 Phase A 的独立、需停写窗口的操作，避免流水线重跑造成二次导入。Jenkins 基建可与 Phase A 并行准备，但容器部署在切库完成后进行。
 
 **配置/秘密清单**
@@ -181,6 +181,6 @@
 | 230 Node 退役误删新容器/其他 Node | 按 `machine_ip`/`node_uid` 与业务容器清单核对；显式排除 `fuxi-next-ctrl`/`fuxi-next-web`/`fuxi-next-mysql`；其他机器 Node 不操作；失败即停止。 |
 | Jenkins 已 running | Phase B 由另一 DSH 接线；Dockerfile/Jenkinsfile/deploy 不抢写。 |
 | CA 公钥未预置到 Node | 首次接入前由运维把 Ctrl CA 公钥放到 `NODE_CTRL_CA_FILE`；注册只发 uid/pin；CA 私钥留 Ctrl。 |
-| 身份副本权限过宽 | 复制后目标副本收紧 0600；原文件保持 664，DB 迁移阶段不改动。 |
+| 身份副本权限过宽 | 复制后目标副本收紧 0600；Ctrl 原件保持 664，Web 原件保持 644/600，DB 迁移阶段不改动原身份文件。 |
 | Ctrl 日志只落文件 | 挂载 `logs/` 读取；暂不改 stdout handler。 |
 | 两仓版本错配 | 同一 `RELEASE_TAG` + 双 SHA label；只发 `chester-next`。 |

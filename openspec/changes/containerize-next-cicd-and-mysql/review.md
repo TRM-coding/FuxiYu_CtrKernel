@@ -3,13 +3,12 @@
 ## Review Record
 
 - Change: containerize-next-cicd-and-mysql
-- Reviewer: 独立新上下文 reviewer；仅复审最终 test-plan 映射增量，未参与作者或自审
+- Reviewer: 独立新上下文 reviewer；仅复审身份权限事实限定增量，未参与作者或自审
 - Access: read-only; this file is the only write
-- Reviewed plan: `test-plan.md` 全部 11 Requirement / 17 Scenario，及其引用的 `Jenkinsfile`、`deploy/deploy-next.sh`、现有 Ctrl/Web 测试、迁移/退役报告和新增 fresh-check 定位。
-- Re-review scope: 只核对本次 mapping-only 修正；上轮三项已批准部署修正与旧 DB/容器设计不重审。未 SSH、未运行测试、未新增检查器。
-- Checkbox 口径: `[X]` 只表示定位存在且断言已核对，不表示已执行/通过；运行结果只留在外部日志与 review 记录。未来人工检查仍为 `[ ]`。
-- #9 说明: #9 使用旧提交 `04ac2ba`；Ctrl/Web/打包已实际通过，部署停在空 `SQLPASSWORD` 预检。该空口令限制属于部署脚本待修，不是 SPEC 的非空要求，也不作为本映射审查门槛。
-- Invalidation scope: any semantic change to a scenario mapping, test/check locator, Assertion scope, Coverage note, or checkbox status. External run/log changes alone do not invalidate the review.
+- Reviewed increment: `E:\AI\Fuxi-backups\230-next\identity-baseline.json`；`design.md:25,114,136,184`；`specs/standard--deployment-credentials/spec.md:32,42`。
+- Verified fact: Ctrl 5 个身份文件及 pin 原件均为 `0664`；Web `web.pem` 为 `0644`、`web-key.pem` 为 `0600`；目标 env 为 `0600`。design 已限定“Ctrl 原件 664、Web 原件 644/600”，spec 已限定“Web 原件保持现有权限”，未要求把 Web 原件改为 664；复制副本仍为 `0600`，所有原件不改，既有不换钥/不动源语义保留。
+- Scope: 只核对上述权限事实限定；既有 test-plan mapping 批准、三项已批准部署修正及其他范围不重审。SMTP 字段存在性已以布尔读取且不暴露值，Jenkins 凭据已实用；不新增测试、检查器或人工材料任务。
+- Invalidation scope: any semantic change to the identity permission scope or its design/spec text. External files/logs alone do not invalidate this review.
 
 ## Findings
 

@@ -66,8 +66,9 @@ bash /home/wyw/FuxiYu_Next/cicd/releases/b1/ctrl/deploy/deploy-next.sh
 
 可选变量：`FUXI_CTRL_SRC`（默认脚本上一级）、`FUXI_CTRL_HOME`、`FUXI_WEB_HOME`、
 `FUXI_DEPLOY_ROOT`、`FUXI_CTRL_UNIT`、`FUXI_CTRL_ENV`、`FUXI_PYTHON_IMAGE`、
-`FUXI_NODE_IMAGE`、`FUXI_PIP_INDEX_URL`、`FUXI_NPM_REGISTRY`。后四个用于目标机
-可用的基础镜像/包镜像源，均非秘密。不要把秘密放进命令行或环境变量；秘密只放在
+`FUXI_NODE_IMAGE`、`FUXI_PIP_INDEX_URL`、`FUXI_NPM_REGISTRY`。`FUXI_PIP_INDEX_URL`
+默认使用已验证的 Tsinghua 源；其余用于目标机可用的基础镜像/包镜像源，均非秘密。
+不要把秘密放进命令行或环境变量；秘密只放在
 目标机 600 文件。
 
 ## 脚本行为

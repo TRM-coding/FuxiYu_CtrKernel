@@ -79,8 +79,8 @@ FUXI_WEB_RUNTIME=${FUXI_WEB_RUNTIME:-$FUXI_RUNTIME_DIR/web}
 # 目标机若有其他可用仓库，可用 FUXI_PYTHON_IMAGE/FUXI_NODE_IMAGE 覆盖。
 FUXI_PYTHON_IMAGE=${FUXI_PYTHON_IMAGE:-python:3.10-slim-bookworm}
 FUXI_NODE_IMAGE=${FUXI_NODE_IMAGE:-node:22-bookworm-slim}
-# 目标机访问 PyPI/npm 的镜像源；可选，不是秘密。
-FUXI_PIP_INDEX_URL=${FUXI_PIP_INDEX_URL:-}
+# 目标机访问 PyPI 的镜像源；默认使用已验证快源，可用环境变量覆盖。
+FUXI_PIP_INDEX_URL=${FUXI_PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
 FUXI_NPM_REGISTRY=${FUXI_NPM_REGISTRY:-}
 
 DEPLOY_OK=0
