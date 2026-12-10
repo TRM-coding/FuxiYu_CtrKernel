@@ -52,13 +52,13 @@ Jenkins SHALL 执行目标仓库已有适用检查、镜像构建、真实目标
 
 ### Requirement: 230 Node 退役与部署稳定后的主机清理
 
-迁移验收阶段 SHALL 保留 230 Node；Phase B Ctrl/Web/MySQL 稳定后，按用户授权退役 230 Node，连同其承载的用户容器与数据一并清理。其他机器 Node MUST 保留。MUST NOT 将新建 Ctrl/Web/MySQL 容器与 230 Node 业务容器混淆。
+数据库迁移及真实 Node 链路验收完成前 SHALL 保留 230 Node；验收完成后 SHALL 按用户授权退役 230 Node，连同其承载的用户容器与数据一并清理。其他机器 Node MUST 保留。MUST NOT 将新建 Ctrl/Web/MySQL 容器与 230 Node 业务容器混淆。
 
-退役 230 Node 后，清理 SHALL 先通过 systemd、PM2、进程 cwd/执行器及挂载核实 230 `wyw` 对 Miniconda 环境和旧 Fuxi 仓库的依赖；依赖核实完成前 MUST NOT 删除旧仓库或 Miniconda。仅删除未被引用且非保留项的闲置项。SHALL 保留仍被服务依赖的环境/目录、certs/配置/备份及其他环境；`fuxi-next` 和 Miniconda 仅在仍有依赖时保留；每批清理后 SHALL 实际核验 Ctrl/Web/API/其他 Node/DB。无明确可删项时 SHALL 报告无可清理项，MUST NOT 为清理新增系统或保险测试。
+Phase B Ctrl/Web/MySQL 容器稳定且 230 Node 退役后，清理 SHALL 先通过 systemd、PM2、进程 cwd/执行器及挂载核实 230 `wyw` 对 Miniconda 环境和旧 Fuxi 仓库的依赖；依赖核实完成前 MUST NOT 删除旧仓库或 Miniconda。仅删除未被引用且非保留项的闲置项。SHALL 保留仍被服务依赖的环境/目录、certs/配置/备份及其他环境；`fuxi-next` 和 Miniconda 仅在仍有依赖时保留；每批清理后 SHALL 实际核验 Ctrl/Web/API/其他 Node/DB。无明确可删项时 SHALL 报告无可清理项，MUST NOT 为清理新增系统或保险测试。
 
 #### Scenario: 230 Node 退役
 
-- **WHEN** Ctrl/Web/MySQL 部署稳定且 230 Node 不再为迁移验收所需
+- **WHEN** 数据库迁移及真实 Node 链路验收已完成，230 Node 不再为迁移验收所需
 - **THEN** 只停用/移除 230 Node 及其业务容器与数据，其他机器 Node 保留；新建 Ctrl/Web/MySQL 容器未被删除
 
 #### Scenario: 依赖核实与候选

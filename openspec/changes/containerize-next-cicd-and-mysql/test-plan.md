@@ -81,27 +81,27 @@
 #### Scenario: 230 Node 退役
 
 - Test/check:
-  - [ ] 迁移验收阶段确认 230 Node 仍保留；Phase B Ctrl/Web/MySQL 稳定后，按 `machines.machine_ip='192.168.5.230'`/`node_uid` 读取该机器记录与业务容器清单，并与 230 上 `docker ps -a` 对照；显式排除 `fuxi-next-ctrl`、`fuxi-next-web`、`fuxi-next-mysql`
+  - [ ] 数据库迁移及真实 Node 链路验收完成后，按 `machines.machine_ip='192.168.5.230'`/`node_uid` 读取该机器记录与业务容器清单，并与 230 上 `docker ps -a` 对照；显式排除 `fuxi-next-ctrl`、`fuxi-next-web`、`fuxi-next-mysql`
   - [ ] 只停用/移除 230 Node 及其业务容器与数据，移除 230 机器记录与信任 pin；其他机器 Node 记录与容器保留
-- Assertion scope: 迁移验收阶段保留 230 Node；退役只作用于 230 Node 的业务容器与数据；新建 Ctrl/Web/MySQL 容器未被删除；其他机器 Node 保留；退役后 Ctrl/Web/API/其他 Node/DB 正常。
+- Assertion scope: 数据库迁移及真实 Node 链路验收完成前保留 230 Node；退役只作用于 230 Node 的业务容器与数据；新建 Ctrl/Web/MySQL 容器未被删除；其他机器 Node 保留；退役后 Ctrl/Web/API/其他 Node/DB 正常。
 - Coverage note: 待执行；本计划不 SSH、不实际清理；不得用 `docker rm -f $(docker ps -aq)` 之类全量命令。
 
 #### Scenario: 依赖核实与候选
 
 - Test/check:
-  - [ ] 230 Node 退役后，`systemctl cat <next-ctrl-unit>`、`systemctl show <next-ctrl-unit> -p ExecStart,WorkingDirectory,Environment`；`pm2 jlist` 与 `pm2 describe <next-web>`；`ps -o pid,cmd -C python,node`；`readlink /proc/<pid>/cwd`；`findmnt`；`conda env list`
+  - [ ] Phase B Ctrl/Web/MySQL 容器稳定后，230 Node 退役后，`systemctl cat <next-ctrl-unit>`、`systemctl show <next-ctrl-unit> -p ExecStart,WorkingDirectory,Environment`；`pm2 jlist` 与 `pm2 describe <next-web>`；`ps -o pid,cmd -C python,node`；`readlink /proc/<pid>/cwd`；`findmnt`；`conda env list`
   - [ ] 汇总被 systemd、PM2、进程 cwd/执行器、挂载引用的 Miniconda 环境与 Fuxi 仓库路径；与 `wyw` 下现有环境和旧仓库对照，只列未引用且非保留项；无候选则记录“无可清理项”
-- Assertion scope: 清点只读 systemd、PM2、进程 cwd/执行器与挂载；候选仅限未引用且非保留项的 Miniconda 环境或旧 Fuxi 仓库；依赖核实完成前不删除旧仓库或 Miniconda；本计划不 SSH、不实际清理。
-- Coverage note: 待执行；依赖引用优先于目录名/时间猜测，无明确可删项直接报告无可清理项。
+- Assertion scope: Phase B Ctrl/Web/MySQL 容器稳定后才执行本组盘点或清理；清点只读 systemd、PM2、进程 cwd/执行器与挂载；候选仅限未引用且非保留项的 Miniconda 环境或旧 Fuxi 仓库；依赖核实完成前不删除旧仓库或 Miniconda；本计划不 SSH、不实际清理。
+- Coverage note: Phase B 容器稳定为本组前置；待执行；依赖引用优先于目录名/时间猜测，无明确可删项直接报告无可清理项。
 
 #### Scenario: 分批清理与稳定性
 
 - Test/check:
-  - [ ] 先删一批已核实闲置的 Miniconda 环境；删除后核验 `curl -k https://127.0.0.1:5000/docs` 200、`curl -k https://127.0.0.1:5173/` 200、`curl -k https://127.0.0.1:5173/api/users/me/permissions` 401、其他 Node 链路 online、`mysql --defaults-extra-file=<600-app-cnf> -h127.0.0.1 -P3307 -e "SELECT 1"` 成功
+  - [ ] Phase B Ctrl/Web/MySQL 容器稳定后，先删一批已核实闲置的 Miniconda 环境；删除后核验 `curl -k https://127.0.0.1:5000/docs` 200、`curl -k https://127.0.0.1:5173/` 200、`curl -k https://127.0.0.1:5173/api/users/me/permissions` 401、其他 Node 链路 online、`mysql --defaults-extra-file=<600-app-cnf> -h127.0.0.1 -P3307 -e "SELECT 1"` 成功
   - [ ] 再删一批已核实闲置的旧 Fuxi 仓库；删除后重复同一组 Ctrl/Web/API/其他 Node/DB 核验
   - [ ] 保留项检查：仍被服务依赖的环境与目录、certs/配置/备份及其他环境均存在；`fuxi-next` 和 Miniconda 无服务依赖时可清理
-- Assertion scope: 只有已核实闲置的环境或旧仓库会被分批删除；每批后 Ctrl/Web/API/其他 Node/DB 实际核验正常；保留仍被服务依赖的环境与目录、certs/配置/备份与其他环境；不建清理系统或保险测试。
-- Coverage note: 待执行；任一批次核验失败即停止清理并报告，不继续后续批次。
+- Assertion scope: Phase B Ctrl/Web/MySQL 容器稳定后才执行本组盘点或清理；只有已核实闲置的环境或旧仓库会被分批删除；每批后 Ctrl/Web/API/其他 Node/DB 实际核验正常；保留仍被服务依赖的环境与目录、certs/配置/备份与其他环境；不建清理系统或保险测试。
+- Coverage note: Phase B 容器稳定为本组前置；待执行；任一批次核验失败即停止清理并报告，不继续后续批次。
 
 ## standard--database-containerization
 

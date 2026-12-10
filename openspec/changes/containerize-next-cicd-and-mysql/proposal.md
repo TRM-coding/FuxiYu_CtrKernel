@@ -11,7 +11,7 @@ Ctrl、Web 及 next 数据库需要从依赖主机工作目录的运行方式，
 - 按配置及密钥类别明确自动生成、首次初始化、持久化、人工获取和 Node 分发路径。首次 Node 的 `NODE_CTRL_CA_FILE` 必须预置 Ctrl CA 公钥文件；注册 API 只自动下发 uid/pin，不下发 CA；CA 私钥永远留 Ctrl；SMTP 授权人工、Jenkins SSH 凭据人工导入并可复用现有 230 key；不新增分发系统。复制材料后目标副本收紧 0600；DB 迁移阶段不改原身份文件（现为 664）。秘密不进镜像、源码或构建日志。
 - 在 230 将 next 环境数据库迁至持久化的 MySQL 8.0.46 容器。源库已核实为宿主 MySQL 8.0.46 的 `fuxi_next`（25 张表、全 InnoDB、约 3.2MB、无 view/routine/event/trigger）；停止相关写入后由运维执行方生成一致备份并下载到本机核验，完成导入和实际业务验证后，在不改变现有 systemd 运行方式的前提下切换 next 的数据库配置。目标容器保留 bridge 并仅绑定 loopback 3307，宿主 3306 与其他库保留。
 - 230 在迁移窗口内暂停 next 服务；保留全部数据、会话、证书、app 现有权限和其他环境边界，不把 Pandora 演示库可清空的授权套用于 Fuxi。备份、凭据及数据库文件不入 Git。
-- 迁移验收阶段保留 230 Node；Phase B Ctrl/Web/MySQL 稳定后按用户授权退役 230 Node，连同其承载的用户容器与数据一并清理，其他机器 Node 保留；不得把新建 Ctrl/Web/MySQL 容器与 230 Node 业务容器混淆。随后按 systemd、PM2、进程 cwd/执行器与挂载核实 230 `wyw` 的 Miniconda 环境和旧 Fuxi 仓库依赖；仅分批清理已核实闲置项，保留仍被服务依赖的环境与目录、certs/配置/备份及其他环境；`fuxi-next` 和 Miniconda 仅在仍有依赖时保留；每批清理后核验 Ctrl/Web/API/其他 Node/DB，无明确可删项则报告无可清理项。不新增清理系统或保险测试。
+- 数据库迁移及真实 Node 链路验收完成后，按用户授权退役 230 Node，连同其承载的用户容器与数据一并清理，其他机器 Node 保留；不得把新建 Ctrl/Web/MySQL 容器与 230 Node 业务容器混淆。Phase B Ctrl/Web/MySQL 容器稳定后，再按 systemd、PM2、进程 cwd/执行器与挂载核实 230 `wyw` 的 Miniconda 环境和旧 Fuxi 仓库依赖；仅分批清理已核实闲置项，保留仍被服务依赖的环境与目录、certs/配置/备份及其他环境；`fuxi-next` 和 Miniconda 仅在仍有依赖时保留；每批清理后核验 Ctrl/Web/API/其他 Node/DB，无明确可删项则报告无可清理项。不新增清理系统或保险测试。
 
 ## Capabilities
 

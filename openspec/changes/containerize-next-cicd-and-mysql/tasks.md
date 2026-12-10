@@ -3,8 +3,8 @@
 ## 1. 数据库迁移与切换
 
 - [x] 1.1 完成停写备份下载及本机恢复验证；核对 `standard--database-containerization / 迁移之前备份先落本机 / 完成迁移前置备份` 的两端 SHA-256、25 表计数与 CHECK TABLE 报告。
-- [ ] 1.2 创建仅 loopback 3307 可达的 MySQL 8.0.46 持久化容器，导入并核对结构、外键、逐表计数、参数及应用授权，重建容器再次核对；对应 `standard--database-containerization / MySQL 数据独立持久化 / 数据库容器重建`。
-- [ ] 1.3 将 next API 与链路进程统一切到 3307，核验保留会话、真实 Node 写入与 last_seen_at 推进、源 3306 及其他服务保持可用；对应 `standard--database-containerization / 导入核验后切换实际 next 服务 / next 数据库切换`。
+- [x] 1.2 创建仅 loopback 3307 可达的 MySQL 8.0.46 持久化容器，导入并核对结构、外键、逐表计数、参数及应用授权，重建容器再次核对；对应 `standard--database-containerization / MySQL 数据独立持久化 / 数据库容器重建`。
+- [x] 1.3 将 next API 与链路进程统一切到 3307，核验保留会话、真实 Node 写入与 last_seen_at 推进、源 3306 及其他服务保持可用；对应 `standard--database-containerization / 导入核验后切换实际 next 服务 / next 数据库切换`。
 
 ## 2. 容器镜像及身份材料
 
@@ -20,7 +20,8 @@
 
 ## 4. 230 Node 退役与部署稳定后的主机清理
 
-- [ ] 4.1 迁移验收阶段保留 230 Node；Phase B Ctrl/Web/MySQL 稳定后按用户授权退役 230 Node 及其业务容器/数据（排除 `fuxi-next-ctrl`/`fuxi-next-web`/`fuxi-next-mysql`，其他机器 Node 保留）；随后按 systemd/PM2/proc cwd/执行器/挂载核实 Miniconda 与旧 Fuxi 仓库依赖，分批清理已核实闲置项，保留仍被服务依赖的环境/目录、certs/配置/备份及其他环境；`fuxi-next` 和 Miniconda 仅在仍有依赖时保留；每批核验 Ctrl/Web/API/其他 Node/DB，无明确可删项则记录无可清理项；对应 `standard--container-deployment / 230 Node 退役与部署稳定后的主机清理 / 230 Node 退役`、`依赖核实与候选`、`分批清理与稳定性`。
+- [x] 4.1 数据库迁移及真实 Node 链路验收完成后，按用户授权退役 230 Node 及其业务容器/数据，保护 fuxi-next-ctrl/fuxi-next-web/fuxi-next-mysql 及其他机器 Node，核验 Ctrl/Web/API/其他 Node/DB 正常；对应 `standard--container-deployment / 230 Node 退役与部署稳定后的主机清理 / 230 Node 退役`。
+- [ ] 4.2 Phase B Ctrl/Web/MySQL 容器稳定后，按 systemd/PM2/proc cwd/执行器/挂载核实依赖，分批清理已核实闲置的旧 Fuxi 仓库和 Miniconda；保留仍被服务依赖的环境/目录、certs/配置/备份及其他环境；每批核验 Ctrl/Web/API/其他 Node/DB，无可删项则记录；对应 `standard--container-deployment / 230 Node 退役与部署稳定后的主机清理 / 依赖核实与候选`、`分批清理与稳定性`。
 
 ## Workflow follow-up
 

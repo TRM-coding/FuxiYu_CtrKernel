@@ -21,7 +21,7 @@
 | 本 goal 范围 | Phase A：数据库容器、导入、systemd 切库先完成；Phase B：Ctrl/Web 实际构建、部署、验收。Dockerfile/Jenkinsfile/deploy 由另一 DSH 负责，本计划不抢写。 |
 | 网络与端口 | Ctrl/Web 使用 230 Linux host network，端口保持 5000/5173；MySQL 保留 bridge 并仅绑定 loopback 3307；不设固定 bridge IP，不封端口。 |
 | 部署停止范围 | 只停止 next systemd Ctrl 与 next Web PM2；Node 与其他环境保持运行。 |
-| Node 退役 | 迁移验收阶段保留 230 Node；Phase B 稳定后按用户授权退役 230 Node 及其业务容器/数据，其他机器 Node 保留；不得混淆新建 Ctrl/Web/MySQL 与 230 Node 业务容器。 |
+| Node 退役 | 数据库迁移及真实 Node 链路验收完成后，按用户授权退役 230 Node 及其业务容器/数据，其他机器 Node 保留；不得混淆新建 Ctrl/Web/MySQL 与 230 Node 业务容器。 |
 | 密钥分发 | 首次 Node 的 `NODE_CTRL_CA_FILE` 必须预置 Ctrl CA 公钥；注册 API 只自动下发 uid/pin；CA 私钥永远留 Ctrl；SMTP 人工、Jenkins SSH 人工导入并可复用 230 key；不新增分发系统。复制材料后目标副本 0600；DB 迁移阶段不改原身份文件（现为 664）。 |
 | 保留项 | 全部数据、会话、证书、app 现有权限；沿用现有 `SQLUSER`/`SQLPASSWORD`；复用现有 Node 注册与分发。 |
 | 秘密边界 | 配置秘密不入镜像、Git 或构建日志。 |
@@ -157,10 +157,10 @@
 
 ### D7 230 Node 退役与部署稳定后的主机清理
 
-- 保留规则：迁移验收阶段保留 230 Node；其他机器 Node 始终保留。Phase B Ctrl/Web/MySQL 稳定后，按用户授权退役 230 Node，连同其承载的用户容器与数据一并清理。
+- 保留规则：迁移验收完成前保留 230 Node；其他机器 Node 始终保留。数据库迁移及真实 Node 链路验收完成后，按用户授权退役 230 Node，连同其承载的用户容器与数据一并清理。
 - 230 Node 退役：按 `machine_ip`/`node_uid` 定位 230 机器记录与其业务容器，逐项核对名称/标签；停止 230 Node 服务；只删除该 Node 承载的用户容器与数据，并移除 230 机器记录及信任 pin。MUST NOT 删除新建 `fuxi-next-ctrl`/`fuxi-next-web`/`fuxi-next-mysql`，MUST NOT 影响其他机器 Node 或其容器。
 - 退役后核验：Ctrl/Web/API/DB 正常，其他 Node 链路仍在线；失败即停止并报告。
-- 随后依赖盘点（只读）：systemd 单元的 `ExecStart`/`WorkingDirectory`/`EnvironmentFile`；PM2 进程列表与 `cwd`/`execPath`；`/proc/<pid>/cwd`、`exe`、`cmdline`；`findmnt`/挂载；`conda env list`。记录 230 `wyw` 下被引用的 Miniconda 环境与 Fuxi 仓库路径。
+- Phase B Ctrl/Web/MySQL 容器稳定后再做依赖盘点（只读）：systemd 单元的 `ExecStart`/`WorkingDirectory`/`EnvironmentFile`；PM2 进程列表与 `cwd`/`execPath`；`/proc/<pid>/cwd`、`exe`、`cmdline`；`findmnt`/挂载；`conda env list`。记录 230 `wyw` 下被引用的 Miniconda 环境与 Fuxi 仓库路径。
 - 候选：未被 systemd、PM2、进程 cwd/执行器、挂载引用的 conda 环境和旧 Fuxi 仓库；先环境、后仓库，分批进行。依赖核实完成前不得删除旧仓库或 Miniconda。
 - 保留：仍被服务依赖的环境与目录、certs/配置/备份及其他环境；`fuxi-next` 和 Miniconda 仅在仍有服务依赖时保留，不动其他机器 Node。
 - 每批清理后实际核验 Ctrl/Web/API/其他 Node/DB；任一项失败即停止清理并报告。无明确可删项时记录“无可清理项”，不删除。
