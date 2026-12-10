@@ -821,8 +821,14 @@ wait_http "https://127.0.0.1:$FUXI_CTRL_PORT/docs" 200 \
 log "验证 Web HTTPS 5173 与同源 /api"
 wait_http "https://127.0.0.1:$FUXI_WEB_PORT/" 200 \
     || die "Web 首页 180s 内未返回 200"
-[ "$(http_code "https://127.0.0.1:$FUXI_WEB_PORT/api/users/me/permissions")" = 401 ] \
-    || die "Web /api 代理未返回 401（Ctrl 连接或认证语义异常）"
+api_code=""
+for _i in $(seq 1 30); do
+    api_code=$(http_code "https://127.0.0.1:$FUXI_WEB_PORT/api/users/me/permissions")
+    [ "$api_code" = 401 ] && break
+    sleep 2
+done
+[ "$api_code" = 401 ] \
+    || die "Web /api 代理未返回 401（实际 $api_code；Ctrl 连接或认证语义异常）"
 [ "$(http_code "https://127.0.0.1:$FUXI_WEB_PORT/apix")" != 200 ] \
     || die "Web 把 /apix 错误转发/当成了 API"
 
