@@ -1,0 +1,64 @@
+# 构建上下文严格裁剪：秘密、运行态、测试与本机缓存不得进入镜像。
+# 证书/pin/日志只保留空目录占位，运行时由宿主机现有材料挂载。
+
+# VCS / 编辑器 / CI 元数据
+.git
+.gitignore
+.gitattributes
+.github
+.githooks
+.claude
+.vscode
+
+# 环境与秘密
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+
+# 运行态与数据库
+*.db
+*.sqlite
+*.sqlite3
+*.db-*
+*.db-journal
+*.log
+*.bak-*
+ci_*.log
+.pytest_cache
+__pycache__
+*.py[cod]
+.venv*
+venv/
+runtime_cache/
+reports/
+
+# 证书、pin、日志：只允许 .gitkeep 占位
+certs/*
+!certs/.gitkeep
+pinned_certs/*
+!pinned_certs/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# 测试、规格、文档和部署文件不参与运行镜像
+test/
+openspec/
+docs/
+deploy/
+Dockerfile
+.dockerignore
+Jenkinsfile
+README.md
+
+# 其他本机产物
+*.tar
+*.tar.gz
+*.zip
+.coverage
+htmlcov/
+coverage.xml
